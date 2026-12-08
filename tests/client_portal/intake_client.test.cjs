@@ -192,6 +192,18 @@ test('successful upload refreshes the supporting-file list on the next poll', as
   assert.deepEqual(b.list('files'), [invoice.name, 'payment-reminder.txt']);
 });
 
+test('upload confirms the file only after the shared-file list has refreshed', async () => {
+  const b = await ready();
+  const refresh = deferred();
+  b.replyNext(r => r.method === 'GET', () => refresh.promise);
+  const task = b.upload(invoice);
+  await flush();
+  assert.doesNotMatch(b.status(), /File added/);
+  refresh.resolve(makeResponse({ error: 'Try again' }, 503));
+  await task;
+  assert.match(b.status(), /File added/);
+});
+
 test('upload failure retains selection and enables retry', async () => {
   const b = await ready();
   b.rejectNext(r => r.action === 'upload', 'Unsupported file', 400);

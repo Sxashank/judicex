@@ -528,7 +528,14 @@ async function askCopilot(question) {
       const link = document.createElement("a");
       link.textContent = `${source.id} · ${source.label}`;
       if (source.document_id) {
+        // Open the file in the preview dialog. The link still downloads on a
+        // modified click, or where the page has no preview dialog.
         link.href = `/api/matter-documents/${encodeURIComponent(source.document_id)}/download`;
+        link.addEventListener("click", (event) => {
+          if (!byId("invoice-preview") || event.ctrlKey || event.metaKey || event.shiftKey || event.button) return;
+          event.preventDefault();
+          void openUploadPreview({ document_id: source.document_id, filename: source.label });
+        });
       } else {
         link.href = `#transcript-turn-${source.turn}`;
         link.addEventListener("click", (event) => {
@@ -1708,11 +1715,11 @@ if (lawyer) {
       lastFailedFile = null;
       byId("upload").reset();
       showSelectedFile();
+      // Refresh the shared-file list before confirming, so the page never says
+      // "No files shared yet." next to the confirmation for the file just sent.
+      if (!ended) await poll();
       setUploadFeedback(`✓ ${selected.name} shared with your lawyer.`);
-      if (!ended) {
-        status("File added to the lawyer’s matter.");
-        await poll();
-      }
+      if (!ended) status("File added to the lawyer’s matter.");
     } catch (error) {
       lastFailedFile = selected;
       if (retryBtn) retryBtn.hidden = ended;
